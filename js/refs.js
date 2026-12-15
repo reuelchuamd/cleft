@@ -256,5 +256,14 @@ add('mel', [SP('Dodia P, Arida MA', 'Dermatopathology epidermis histology', '202
 add('imp', [SP('Saleh HM, Ross A, Sathe NC', 'Staphylococcal scalded skin syndrome', '2025 Jun 22', 'NBK448135')],
   { pearl: [4] }, { 3: [4] });
 
+// Dermoscopy facts (read in full Dec 2026). Numbers continue each disease's list.
+const ERR = { text: 'Errichetti E, Stinco G. Dermoscopy in general dermatology: a practical overview. <i>Dermatol Ther (Heidelb)</i>. 2016;6(4):471-507.', doi: '10.1007/s13555-016-0141-6' };
+const SON = { text: 'Sonthalia S, Agrawal M, Bhatia J, et al. Entodermoscopy update: a contemporary review on dermoscopy of cutaneous infections and infestations. <i>Indian Dermatol Online J</i>. 2021;12(2):220-36.', doi: '10.4103/idoj.IDOJ_559_20' };
+add('pso', [ERR], { Dermoscopy: [8] });
+add('ecz', [ERR], { Dermoscopy: [3] });
+add('lp', [ERR], { Dermoscopy: [3] });
+add('tin', [SON], { Dermoscopy: [3] });
+add('sca', [SON, { text: 'Micali G, Lacarrubba F, Verzì AE, Chosidow O, Schwartz RA. Scabies: advances in noninvasive diagnosis. <i>PLoS Negl Trop Dis</i>. 2016;10(6):e0004691.', doi: '10.1371/journal.pntd.0004691' }], { Dermoscopy: [3, 4] });
+
 window.CLEFT.applyRefs();
 })();

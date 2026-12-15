@@ -135,7 +135,11 @@ function hitAt(e) {
   ray.setFromCamera(ndc, camera);
   if (HK.split) { camera.aspect = full; camera.updateProjectionMatrix(); }
   mdl.updateMatrixWorld(); inv.copy(mdl.matrixWorld).invert();
-  const hits = ray.intersectObjects(sk.pick.filter(o => o.visible && o.material.visible !== false), false)
+  const cand = sk.pick.filter(o => o.visible && o.material.visible !== false);
+  // instanced cells move every frame (stages, explode, growing tumours), but three.js caches each group's
+  // bounding sphere from the first raycast and skips the whole group if the ray misses that stale sphere
+  cand.forEach(o => { if (o.isInstancedMesh) o.computeBoundingSphere(); });
+  const hits = ray.intersectObjects(cand, false)
     .filter(h => !cut || localClip.distanceToPoint(lp.copy(h.point).applyMatrix4(inv)) >= -.03);
   if (!hits.length) return null;
   const soft = ['papillary', 'reticular', 'fluid'];
@@ -147,15 +151,28 @@ function hitAt(e) {
   const L = kd ? { n: kd[0], d: kd[1] } : key === 'tel' && d.telInfo ? { n: d.telInfo[0], d: d.telInfo[1] } : key === 'tumour' && d.cellInfo ? { n: d.cellInfo[0], d: d.cellInfo[1] } : C.LAYERS[key];
   return L ? { key, mesh, L, d, right: sk !== skin } : null;
 }
-let pinned = null;
-function unpin() { pinned = null; skins().forEach(s => s.setPin(null)); $('ident').style.display = 'none'; }
+let pinned = null, pinLab = null;
+const markLab = () => document.querySelectorAll("#labels3d .lab").forEach(el => el.classList.toggle("on", pinLab != null && el.id === "lb" + pinLab));
+function unpin() { pinned = null; pinLab = null; markLab(); skins().forEach(s => s.setPin(null)); $('ident').style.display = 'none'; }
+// surface-finding labels (on inspection / dermoscopy) open the info box and light up the stratum corneum
+function pickSurface(j) {
+  if (pinLab === j) { unpin(); return; }
+  const l = LABS[j], d = cur(), derm = l[4] === 'derm', fk = derm ? 'Dermoscopy' : 'Clinical', fact = d.facts[fk];
+  pinned = 'corneum'; pinLab = j; markLab(); skins().forEach(s => s.setPin('corneum'));
+  $('identT').textContent = derm ? 'Dermoscopy' : 'On inspection';
+  $('identD').innerHTML = `<div>${l[1]}.</div>`
+    + (fact ? `<div style="margin-top:8px"><b>${derm ? 'Typical dermoscopy' : 'Clinical picture'}:</b> ${fact}${C.sup ? C.sup(d, (d.cite || {})[fk]) : ''}</div>` : '')
+    + `<div style="margin-top:8px;color:var(--mute)">${derm ? 'Dermoscopy uses a lit magnifier, usually with polarised light, to show colours, vessels and structures in and just under the stratum corneum.' : 'What you see with the naked eye on the skin surface.'}</div>`
+    + `<div class="pinnote">Pinned · click the label again or ✕ to release</div>`;
+  $('ident').style.display = 'block';
+}
 function pickAt(e) {
   const hit = hitAt(e);
   if (HK.pick && HK.pick(hit)) return;
   // click a component to pin its glow; click it again (or empty space) to release
   if (!hit || hit.mesh === pinned) { unpin(); return; }
   const d = hit.d;
-  pinned = hit.mesh; skins().forEach(s => s.setPin(pinned));
+  pinned = hit.mesh; pinLab = null; markLab(); skins().forEach(s => s.setPin(pinned));
   $('identT').textContent = hit.L.n;
   $('identD').innerHTML = (HK.split ? `<div class="side" style="--c:${d.color}">${d.name}</div>` : '') + hit.L.d
     + (d.targets[hit.key] ? `<div style="margin-top:6px;color:${d.color};font-weight:600">This is the target in ${d.name}.</div>` : '')
@@ -281,6 +298,7 @@ function renderStage() {
   if (HK.stage) HK.stage();
 }
 function selectDisease(i) {
+  unpin(); clearHover(); // a pinned explanation belongs to the previous disease
   di = i; const d = cur(), g = grp();
   document.documentElement.style.setProperty('--acc', d.color);
   renderNav();
@@ -290,7 +308,13 @@ function selectDisease(i) {
   if (C.sup && d.cite && d.cite.pearl) $('pearl').insertAdjacentHTML('beforeend', C.sup(d, d.cite.pearl));
   const X = C.EXTRA[d.key] || {};
   LABS = X.labels || [['Target', X.target, 't', 1], ['Split', X.split, 'split', d.stages.length - 1], ['Roof', X.roof, 'dome', d.stages.length - 1]];
-  $('labels3d').innerHTML = LABS.map((l, j) => `<div class="lab" id="lb${j}" style="--c:${d.color}"><b>${l[0]}</b>${l[1]}</div>`).join('');
+  // l[4] marks surface findings: "insp" (what you see by eye) or "derm" (what you see with a dermatoscope)
+  $('labels3d').innerHTML = LABS.map((l, j) => `<div class="lab ${l[4] || ''}" id="lb${j}" style="--c:${d.color}"><b>${l[4] === 'insp' ? 'On inspection' : l[4] === 'derm' ? 'Dermoscopy' : l[0]}</b>${l[1]}</div>`).join('');
+  $('labels3d').querySelectorAll('.lab.insp,.lab.derm').forEach(el => {
+    el.title = 'Click for more';
+    el.onpointerdown = e => e.stopPropagation(); // don't start a spin
+    el.onclick = e => { e.stopPropagation(); pickSurface(+el.id.slice(2)); };
+  });
   $('diff').innerHTML = (X.diff || []).map(s => `<li>${s}</li>`).join('');
   $('diffCard').style.display = X.diff ? '' : 'none';
   $('ladderCard').style.display = g.levels ? '' : 'none'; $('ladderT').textContent = g.ladderTitle || '';
@@ -340,6 +364,10 @@ let savedDark = false; try { savedDark = localStorage.getItem('cleft-dark') === 
 applyTheme(savedDark);
 
 // ---------- loop ----------
+// tell the CSS how tall the header is, so the 3D view can take the rest of the window height
+const hdr = document.querySelector('header');
+const setHH = () => document.documentElement.style.setProperty('--hh', hdr.offsetHeight + 'px');
+new ResizeObserver(setHH).observe(hdr); setHH();
 function resize() {
   const w = viewer.clientWidth, h = viewer.clientHeight;
   renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -372,6 +400,8 @@ function loop() {
       const an = l[2]; let p = null, show = true;
       if (Array.isArray(an)) p = an;
       else if (an === 't') p = a.t;
+      // skin surface beside the lesion's centre (left 'surfL', right 'surf'), riding on the stratum corneum
+      else if (an === 'surf' || an === 'surfL') p = [a.dome[0] + (an === 'surf' ? 1.5 : -1.5), Math.max(2.66, a.dome[1] - .3), a.dome[2]];
       else if (an === 'split') p = [axis === 'x' && cut ? Math.min(5, scanC) : 5, a.split, axis === 'z' && cut ? Math.max(-2.9, Math.min(2.9, scanC)) : 2.9];
       else if (an === 'dome') { p = a.dome; show = d.group !== 'bullous' || P.lift > .5; }
       else if (an === 'deep') p = a.deep;

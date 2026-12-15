@@ -234,6 +234,32 @@ body.dark #hov{background:rgba(28,31,36,.97)}
 .menu{max-width:calc(100vw - 24px)}
 .menu.flip{right:auto;left:0}
 
+/* surface findings: what you see by eye or with a dermatoscope, set apart from the histology labels */
+.lab.insp,.lab.derm{background:rgba(255,250,240,.97);border-left-style:dashed}
+.lab.derm{border-left-style:dotted;border-left-width:4px}
+body.dark .lab.insp,body.dark .lab.derm{background:rgba(34,37,42,.97)}
+#labels3d .lab.insp,#labels3d .lab.derm{pointer-events:auto;cursor:pointer}
+#labels3d .lab.insp:hover,#labels3d .lab.derm:hover,#labels3d .lab.on{box-shadow:0 0 0 2px var(--c),0 6px 18px rgba(60,40,20,.18)}
+.lab.insp::after,.lab.derm::after,.lab.insp::before,.lab.derm::before{pointer-events:none}
+
+/* ===== full-width layout: the page uses the whole window, the 3D view fills the window height ===== */
+header,.wrap,.below,.foot{max-width:none}
+header{padding:12px 16px 4px;gap:10px 16px;align-items:center}
+header h1{font-size:32px}
+header p{font-size:13px;margin-top:3px;max-width:760px}
+.wrap{padding:8px 16px;gap:12px;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,400px);align-items:start}
+/* --hh is the header's height (set from main.js), so the viewer fits on screen without scrolling */
+.viewer{height:max(440px,calc(100dvh - var(--hh,80px) - 18px));position:sticky;top:8px;border-radius:16px}
+aside{gap:10px}
+.card{padding:12px 14px;border-radius:14px}
+.steps{margin:8px 0 6px}
+.dname{font-size:23px}
+.below{padding:4px 16px;gap:12px}
+.foot{padding:0 16px 12px}
+@media(max-width:1000px){
+  .viewer{position:relative;top:auto;height:clamp(420px,75dvh,820px)}
+}
+
 /* medium widths: tighter controls */
 @media (max-width:760px){
   header{padding:16px 14px 4px}
