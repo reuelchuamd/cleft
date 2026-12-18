@@ -86,10 +86,16 @@ Object.assign(C.EXTRA, {
 
 const L = C.LEVELS;
 C.GROUPS = [
-  { key: 'normal', name: 'Normal skin', single: true, conceptTitle: 'How the layers connect', concept: "<p><b>Cell to cell:</b> desmosomes (desmogleins) hold keratinocytes together. They fail in pemphigus.</p><p style='margin-top:8px'><b>Cell to basement membrane:</b> hemidesmosomes (BP180, BP230). They fail in bullous pemphigoid.</p><p style='margin-top:8px'><b>Basement membrane to dermis:</b> anchoring fibrils (collagen VII). They fail in EBA.</p><p style='margin-top:8px'><b>The basement membrane as a border:</b> skin cancers that haven't crossed it are 'in situ'. Crossing it makes them invasive.</p>" },
-  { key: 'bullous', name: 'Bullous diseases', levels: L, ladderTitle: 'Where the skin splits', cols: ['Target', 'Antibody', 'Split', 'DIF', 'Nikolsky'], conceptTitle: 'Why mucosa vs skin?', concept: C.CONCEPT },
-  { key: 'cancer', name: 'Skin cancers', levels: [{ k: 'basal', n: 'Basal keratinocytes' }, { k: 'squamous', n: 'Squamous keratinocytes' }, { k: 'melanocyte', n: 'Melanocytes' }], ladderTitle: 'Cell of origin', cols: ['Origin', 'Key risk', 'Histology', 'Spread'], conceptTitle: 'When does it become invasive?',
-    concept: "<p><b>The basement membrane is the line.</b> Actinic keratosis, Bowen's disease and melanoma in situ all stay above it. Once cells cross it they can reach vessels and lymphatics.</p><p style='margin-top:8px'><b>BCC is the exception:</b> its nests push deep and destroy tissue but stay wrapped in basement membrane, so they almost never spread.</p><p style='margin-top:8px'><b>Depth, not width:</b> for melanoma, Breslow thickness drives staging and the need for sentinel node biopsy.</p>" },
-  { key: 'inflam', name: 'Inflammatory', soon: ['Psoriasis', 'Atopic eczema', 'Lichen planus', 'Urticaria'] }
+  { key: 'normal', name: 'Normal skin', single: true, section: 'normal', conceptTitle: 'How the layers connect', concept: "<p><b>Cell to cell:</b> desmosomes (desmogleins) hold keratinocytes together. They fail in pemphigus.</p><p style='margin-top:8px'><b>Cell to basement membrane:</b> hemidesmosomes (BP180, BP230). They fail in bullous pemphigoid.</p><p style='margin-top:8px'><b>Basement membrane to dermis:</b> anchoring fibrils (collagen VII). They fail in EBA.</p><p style='margin-top:8px'><b>The basement membrane as a border:</b> skin cancers that haven't crossed it are 'in situ'. Crossing it makes them invasive.</p>" },
+  { key: 'bullous', name: 'Autoimmune bullous & drug reactions', section: 'inflam', levels: L, ladderTitle: 'Where the skin splits', cols: ['Target', 'Antibody', 'Split', 'DIF', 'Nikolsky'], conceptTitle: 'Why mucosa vs skin?', concept: C.CONCEPT },
+  { key: 'inflam', name: 'Papulosquamous, eczematous & urticaria', section: 'inflam' },
+  { key: 'infect', name: 'Infections', section: 'inflam' },
+  { key: 'cancer', name: 'Neoplasms', levels: [{ k: 'basal', n: 'Basal keratinocytes' }, { k: 'squamous', n: 'Squamous keratinocytes' }, { k: 'melanocyte', n: 'Melanocytes' }], section: 'neo', ladderTitle: 'Cell of origin', cols: ['Origin', 'Key risk', 'Histology', 'Spread'], conceptTitle: 'When does it become invasive?',
+    concept: "<p><b>The basement membrane is the line.</b> Actinic keratosis, Bowen's disease and melanoma in situ all stay above it. Once cells cross it they can reach vessels and lymphatics.</p><p style='margin-top:8px'><b>BCC is the exception:</b> its nests push deep and destroy tissue but stay wrapped in basement membrane, so they almost never spread.</p><p style='margin-top:8px'><b>Depth, not width:</b> for melanoma, Breslow thickness drives staging and the need for sentinel node biopsy.</p>" }
+];
+C.SECTIONS = [
+  { key: 'normal', name: '' },
+  { key: 'inflam', name: 'Inflammatory' },
+  { key: 'neo', name: 'Neoplastic' }
 ];
 })();

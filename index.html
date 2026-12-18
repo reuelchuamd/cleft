@@ -4,11 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Cleft · Skin disease in 3D</title>
-<meta name="description" content="An interactive 3D model of skin. Rotate it, slice through it and watch how blistering diseases, skin cancers, inflammatory rashes and infections change its layers.">
-<meta property="og:title" content="Cleft · Skin disease in 3D">
-<meta property="og:description" content="Rotate, slice and step through skin diseases layer by layer. An educational 3D model for medical students and clinicians.">
-<meta name="theme-color" content="#b4373b">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 64 64%22%3E%3Crect width=%2264%22 height=%2264%22 rx=%2214%22 fill=%22%23f6f2ec%22/%3E%3Crect x=%2210%22 y=%2214%22 width=%2244%22 height=%2210%22 rx=%223%22 fill=%22%23e2a991%22/%3E%3Cpath d=%22M10 30 h44 v20 a4 4 0 0 1 -4 4 h-36 a4 4 0 0 1 -4 -4z%22 fill=%22%23e7aa98%22/%3E%3Cpath d=%22M22 24 q10 -9 20 0z%22 fill=%22%23b4373b%22/%3E%3C/svg%3E">
 <script src="js/errors.js"></script>
 <style>
 :root{
@@ -233,6 +228,23 @@ body.dark #hov{background:rgba(28,31,36,.97)}
 /* header menus never run off-screen */
 .menu{max-width:calc(100vw - 24px)}
 .menu.flip{right:auto;left:0}
+
+/* section headers in the disease navigation (Bolognia classification) */
+.sec{font:600 10px var(--body);letter-spacing:1.6px;text-transform:uppercase;color:var(--mute);margin:10px 0 2px;padding-left:2px}
+.sec:first-child{margin-top:0}
+
+/* dropdowns float above every other button (later buttons with blur backgrounds otherwise paint over them) */
+.dd.open{z-index:60}
+.menu{z-index:60;max-height:min(70vh,560px);overflow-y:auto;overscroll-behavior:contain}
+header{z-index:40}
+
+/* callout labels: placed beside the model by main.js, leader lines drawn in the SVG layer */
+#labels3d .lab,#labels3d .lab.below{transform:none;transition:opacity .2s;z-index:1;max-width:190px}
+#labels3d .lab::before,#labels3d .lab::after{display:none}
+#leaders{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#leaders line{stroke:currentColor;stroke-width:1.2;opacity:.75}
+#leaders circle{fill:currentColor;stroke:#fff;stroke-width:1.2}
+body.dark #leaders circle{stroke:#1c1f24}
 
 /* surface findings: what you see by eye or with a dermatoscope, set apart from the histology labels */
 .lab.insp,.lab.derm{background:rgba(255,250,240,.97);border-left-style:dashed}

@@ -19,8 +19,11 @@ function build() {
   B = { scene, pivot, model, skin };
 }
 function fillSelect() {
-  $('cmpSel').innerHTML = C.GROUPS.filter(g => !g.single).map(g => `<optgroup label="${g.name}">` +
-    C.DISEASES.filter(d => d.group === g.key).map(d => `<option value="${d.key}">${d.name}</option>`).join('') + '</optgroup>').join('');
+  $('cmpSel').innerHTML = C.GROUPS.filter(g => !g.single).map(g => {
+    const ds = C.DISEASES.filter(d => d.group === g.key);
+    if (!ds.length) return '';
+    return `<optgroup label="${g.name}">` + ds.map(d => `<option value="${d.key}">${d.name}</option>`).join('') + '</optgroup>';
+  }).join('');
 }
 function setPartner(key) {
   d2 = C.DISEASES.find(d => d.key === key) || C.DISEASES.find(d => d.group !== 'normal');

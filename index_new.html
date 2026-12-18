@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cleft · Skin disease in 3D</title>
+<script src="js/errors.js"></script>
+<style>
+:root{
+  --paper:#f6f2ec; --card:#fffdfa; --ink:#1f2226; --mute:#6c665e; --line:#e3dbd0;
+  --acc:#b4373b;
+  --display:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --body:"Avenir Next",Avenir,"Gill Sans","Segoe UI",sans-serif;
+  --mono:"SF Mono",Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font:15px/1.5 var(--body);padding-bottom:64px}
+header{max-width:1400px;margin:0 auto;padding:24px 24px 6px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap}
+header h1{font:600 38px/1 var(--display);letter-spacing:-.5px}
+header h1 em{color:var(--acc);font-style:italic;transition:color .4s}
+header p{color:var(--mute);font-size:14px;margin-top:6px;max-width:620px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tab{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 15px;font:600 13px var(--body);cursor:pointer;color:var(--ink);display:flex;gap:8px;align-items:center}
+.tab i{width:9px;height:9px;border-radius:50%;background:var(--c)}
+.tab.on{background:var(--c);border-color:var(--c);color:#fff}.tab.on i{background:#fff}
+.wrap{max-width:1400px;margin:0 auto;padding:14px 24px;display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px}
+@media(max-width:1000px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.viewer{position:relative;background:radial-gradient(ellipse at 50% 35%,#fffaf3 0%,#efe7dc 100%);border:1px solid var(--line);border-radius:20px;overflow:hidden;height:clamp(460px,72vh,780px);min-width:0}
+#gl{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+#gl.drag{cursor:grabbing}
+.tb{position:absolute;left:12px;right:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;pointer-events:none}
+.tb>*{pointer-events:auto}
+.tb.top{top:12px}.tb.bot{bottom:12px}
+.pill{background:rgba(255,253,250,.92);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font:600 12px var(--body);color:var(--ink);cursor:pointer}
+.pill.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.pill label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.pill input[type=range]{width:90px;accent-color:var(--acc)}
+.sep{flex:1}
+.hint{font:12px var(--body);color:var(--mute);background:rgba(255,253,250,.8);padding:4px 10px;border-radius:999px}
+.ident{position:absolute;right:12px;top:56px;width:270px;background:rgba(255,253,250,.96);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:13px;display:none;box-shadow:0 8px 24px rgba(60,40,20,.08)}
+.ident b{display:block;font:600 16px var(--display);margin-bottom:3px}
+.ident .x{position:absolute;right:10px;top:6px;cursor:pointer;color:var(--mute)}
+.layers{position:absolute;left:12px;top:56px;background:rgba(255,253,250,.94);border:1px solid var(--line);border-radius:14px;padding:10px 12px;font-size:12.5px;display:none;flex-direction:column;gap:4px}
+.layers.show{display:flex}
+.layers label{display:flex;gap:7px;align-items:center;cursor:pointer}
+.layers input{accent-color:var(--acc)}
+.layers span{width:10px;height:10px;border-radius:3px;display:inline-block}
+
+aside{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.k{font:600 11px var(--body);letter-spacing:1.4px;text-transform:uppercase;color:var(--mute)}
+.dname{font:600 26px/1.15 var(--display);margin:2px 0 4px}
+.dtag{color:var(--mute);font-size:13.5px}
+.steps{display:flex;gap:6px;margin:12px 0 10px}
+.st{flex:1;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--paper);font:600 12px var(--body);cursor:pointer;color:var(--mute)}
+.st.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.st.done{background:color-mix(in srgb,var(--acc) 18%,#fff);color:var(--ink)}
+.sh{font:600 18px var(--display);margin-bottom:4px}
+.stxt{font-size:14px;color:#3c3832;min-height:84px}
+.ctl{display:flex;gap:8px;margin-top:10px}
+.btn{border:0;background:var(--ink);color:var(--paper);font:600 12.5px var(--body);padding:8px 14px;border-radius:999px;cursor:pointer}
+.btn.g{background:none;color:var(--ink);border:1px solid var(--line)}
+dl{display:grid;grid-template-columns:96px minmax(0,1fr);gap:7px 10px;font-size:13px}
+dt{font:600 11px var(--body);letter-spacing:.8px;text-transform:uppercase;color:var(--mute);padding-top:2px}
+dd{color:#2d2a26}
+.pearl{margin-top:12px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--acc) 10%,#fff);font-size:13px;border-left:3px solid var(--acc)}
+
+.ladder{display:flex;flex-direction:column;gap:2px}
+.rung{display:grid;grid-template-columns:130px minmax(0,1fr);align-items:center;gap:8px;font-size:12px;padding:3px 0;border-bottom:1px dashed var(--line)}
+.rung:last-child{border:0}
+.rung .lv{color:var(--mute)}
+.rung .ds{display:flex;gap:4px;flex-wrap:wrap}
+.dp{font:600 11px var(--body);padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--c) 14%,#fff);color:var(--c);cursor:pointer;border:1px solid transparent}
+.dp.on{background:var(--c);color:#fff}
+
+.below{max-width:1400px;margin:0 auto;padding:8px 24px;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px}
+@media(max-width:1000px){.below{grid-template-columns:minmax(0,1fr)}}
+.below h2{font:600 22px var(--display);margin-bottom:10px}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 11px var(--body);letter-spacing:1px;text-transform:uppercase;color:var(--mute)}
+td:first-child{font-weight:600;white-space:nowrap}
+tr.cur td{background:color-mix(in srgb,var(--acc) 8%,#fff)}
+.foot{max-width:1400px;margin:8px auto 0;padding:0 24px;color:var(--mute);font-size:12px}
+.err{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:30px;color:var(--mute)}
+.tb.scan{bottom:54px}
+.seg{display:flex;padding:3px;gap:2px}
+.seg button{border:0;background:none;font:600 12px var(--body);padding:4px 10px;border-radius:999px;cursor:pointer;color:var(--mute)}
+.seg button.on{background:var(--acc);color:#fff}
+.pill input#scan{width:170px}
+#readout{color:var(--ink);background:rgba(255,253,250,.92);border:1px solid var(--line)}
+#readout b{color:var(--acc)}
+#labels3d{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.lab{position:absolute;transform:translate(-50%,calc(-100% - 12px));background:rgba(255,253,250,.95);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:8px;padding:4px 9px;font-size:11.5px;line-height:1.3;max-width:210px;box-shadow:0 4px 14px rgba(60,40,20,.1);transition:opacity .2s}
+.lab b{display:block;font:600 10px var(--body);letter-spacing:1.1px;text-transform:uppercase;color:var(--c)}
+.lab::after{content:"";position:absolute;left:50%;bottom:-12px;width:1px;height:10px;background:var(--c)}
+.lab::before{content:"";position:absolute;left:calc(50% - 3px);bottom:-15px;width:7px;height:7px;border-radius:50%;background:var(--c)}
+ul.diff{list-style:none;display:flex;flex-direction:column;gap:8px;font-size:13px;color:#2d2a26}
+ul.diff li{padding-left:14px;position:relative}
+ul.diff li::before{content:"";position:absolute;left:0;top:7px;width:6px;height:6px;border-radius:2px;background:var(--acc)}
+ul.diff b{color:var(--acc)}
+body{transition:background .3s,color .3s}
+body.dark{--paper:#14161a;--card:#1c1f24;--ink:#ece6dd;--mute:#9a9389;--line:#32363d}
+body.dark .viewer{background:radial-gradient(ellipse at 50% 35%,#2b2f36 0%,#111317 100%)}
+body.dark .pill,body.dark .hint,body.dark #readout,body.dark .lab{background:rgba(28,31,36,.92);color:var(--ink)}
+body.dark .pill.on{background:var(--ink);color:#14161a}
+body.dark .ident,body.dark .layers{background:rgba(28,31,36,.96);color:var(--ink)}
+body.dark .stxt,body.dark dd,body.dark ul.diff{color:#d7d0c6}
+body.dark #concept{color:#d7d0c6!important}
+body.dark .st.done{background:color-mix(in srgb,var(--acc) 32%,#1c1f24)}
+body.dark .pearl{background:color-mix(in srgb,var(--acc) 18%,#1c1f24)}
+body.dark tr.cur td{background:color-mix(in srgb,var(--acc) 16%,#1c1f24)}
+body.dark .dp{background:color-mix(in srgb,var(--c) 24%,#1c1f24)}
+body.dark .dp.on{background:var(--c);color:#fff}
+body.dark .seg button{color:var(--mute)}
+body.dark .seg button.on{color:#fff}
+@media print{.tb,.ctl,.layers{display:none!important}.viewer{height:420px}body{padding-bottom:0}}
+header{position:relative;z-index:20}
+#hov{position:absolute;pointer-events:none;opacity:0;transition:opacity .12s;background:var(--ink);color:var(--paper);font:600 12px var(--body);padding:5px 10px;border-radius:8px;white-space:nowrap;box-shadow:0 0 0 2px #ffcf6b,0 6px 18px rgba(0,0,0,.18);z-index:5}
+#hov em{font-style:normal;color:#ffcf6b}
+.ident .side{display:inline-block;margin-bottom:6px;font:600 10.5px var(--body);letter-spacing:.6px;text-transform:uppercase;color:#fff;background:var(--c);border-radius:999px;padding:2px 8px}
+.pinnote{margin-top:8px;font:600 11px var(--body);color:#c47a00;letter-spacing:.3px}
+.groups{display:flex;gap:6px;flex-wrap:wrap}
+.dd{position:relative}
+.grp{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:8px 14px;font:600 13px var(--body);cursor:pointer;color:var(--ink);display:flex;gap:6px;align-items:center}
+.grp:hover{border-color:var(--acc)}
+.grp.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.grp small{font-weight:500;opacity:.85;font-size:12.5px}
+.grp .car{font-size:10px;opacity:.7;margin-left:2px}
+.menu{position:absolute;top:calc(100% + 6px);right:0;min-width:290px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 14px 36px rgba(40,25,10,.18);display:none}
+.dd.open .menu{display:block;animation:pop .15s ease}
+@keyframes pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.mi{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;border:0;background:none;padding:8px 10px;border-radius:10px;cursor:pointer;color:var(--ink);font:13px var(--body)}
+.mi:hover:not([disabled]){background:var(--paper)}
+.mi.on{background:color-mix(in srgb,var(--c) 15%,transparent)}
+.mi i{width:10px;height:10px;border-radius:50%;background:var(--c);margin-top:5px;flex:none}
+.mi b{display:block;font-size:13.5px}
+.mi span{color:var(--mute);font-size:12px}
+.mi[disabled]{opacity:.5;cursor:default}
+.soon{font:600 9.5px var(--body);font-style:normal;letter-spacing:.8px;text-transform:uppercase;color:var(--mute);border:1px dashed var(--line);border-radius:999px;padding:1px 7px;margin-left:6px}
+/* stage slider, toast, shortcuts */
+#scrub{width:100%;accent-color:var(--acc);margin:0 0 8px}
+#toast{position:absolute;left:50%;top:58px;transform:translate(-50%,-6px);opacity:0;pointer-events:none;transition:all .2s;background:var(--ink);color:var(--paper);font:13px/1.6 var(--body);padding:10px 14px;border-radius:12px;max-width:360px;z-index:30;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+#toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+.kb{display:inline-block;min-width:44px;font:600 11px var(--mono);border:1px solid rgba(255,255,255,.35);border-radius:5px;padding:0 5px;margin-right:6px;text-align:center}
+select.pill{appearance:none;-webkit-appearance:none;padding-right:12px;max-width:190px;display:none}
+/* sources */
+.rv{display:inline-block;font:600 11.5px var(--body);padding:3px 10px;border-radius:999px}
+.rv.no{background:#fbe9d6;color:#8a4a0a}.rv.ok{background:#dff1e8;color:#0b5a3f}
+.srcnote{font-size:12.5px;color:var(--mute);margin:8px 0 6px}
+.srcnote code{font:11.5px var(--mono)}
+ul.src{font-size:12.5px;padding-left:16px;color:var(--ink)}
+ul.src li.srch{list-style:none;margin:8px 0 2px -16px;font:600 10.5px var(--body);letter-spacing:1px;text-transform:uppercase;color:var(--mute)}
+ul.src a{color:var(--acc);word-break:break-all}
+sup.cite{font-size:9.5px;margin-left:1px}sup.cite a{color:var(--acc);text-decoration:none;font-weight:600}
+/* quiz */
+#quizCard{display:none;border:2px solid var(--acc)}
+body.quiz #quizCard{display:block}
+body.quiz aside>.card:not(#quizCard),body.quiz .below,body.quiz #labels3d,body.quiz #hov,body.quiz .grp small,body.quiz #ident{display:none!important}
+.qhead{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.qscore{font:600 20px var(--display);color:var(--acc);margin-left:auto}
+.qtext{font:600 18px/1.3 var(--display);margin-bottom:10px}
+.qopts{display:flex;flex-direction:column;gap:6px;margin-bottom:10px}
+.qo{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:10px;padding:9px 12px;text-align:left;font:13.5px var(--body);cursor:pointer}
+.qo:hover:not(:disabled){border-color:var(--acc)}
+.qo.right{background:#dff1e8;border-color:#2f9a6a;color:#0b4a33}.qo.wrong{background:#f8e1dc;border-color:#c0563f;color:#6d1d14}
+.qfb{font-size:13.5px;color:var(--mute);border-radius:10px;padding:9px 11px;background:var(--paper);margin-bottom:10px}
+.qfb.ok{background:#dff1e8;color:#0b4a33}.qfb.no{background:#f8e1dc;color:#6d1d14}
+/* compare */
+.cmpnames{display:none;position:absolute;top:54px;left:0;right:0;pointer-events:none}
+.cmpnames span{position:absolute;top:0;font:600 13px var(--body);color:#fff;background:var(--c);padding:4px 12px;border-radius:999px;transform:translateX(-50%)}
+#cmpL{left:25%}#cmpR{left:75%}
+body.comparing .cmpnames{display:block}
+body.comparing select.pill{display:inline-block}
+body.comparing #labels3d{display:none}
+body.comparing .viewer::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--line);pointer-events:none}
+/* histology inset */
+body.dark .qo{background:#23272d}body.dark .qfb{background:#23272d}
+
+/* ===== responsive viewer: toolbars are rows in a column, the 3D stage fills what's left, nothing floats over anything else ===== */
+.viewer{display:flex;flex-direction:column;height:clamp(520px,80vh,860px);min-height:0}
+.stage{position:relative;flex:1 1 auto;min-height:240px;min-width:0;overflow:hidden}
+#gl{position:absolute;inset:0;width:100%;height:100%}
+.viewer .tb{position:relative;left:auto;right:auto;top:auto;bottom:auto;flex:none;padding:8px 10px;gap:6px;row-gap:6px;pointer-events:auto;z-index:5}
+.viewer .tb.top{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--card) 70%,transparent)}
+.viewer .tb.scan{padding-bottom:2px}
+.viewer .tb.bot{border-top:0}
+.tb>*{flex:none;max-width:100%}
+.tb .pill{white-space:nowrap}
+.tb .grow{flex:1 1 170px;min-width:150px;max-width:320px}
+.tb .grow label{width:100%}
+.tb .grow input[type=range],.pill input#scan{flex:1;width:auto;min-width:60px}
+.tb .hint{flex:1 1 240px;min-width:0;white-space:normal;line-height:1.35;border-radius:12px}
+.tb .sep{flex:1 1 0;min-width:0}
+/* overlays live inside the stage, so their offsets are from the 3D area, not the toolbars */
+.stage .ident{top:10px;right:10px;width:min(280px,calc(100% - 20px));max-height:calc(100% - 20px);overflow:auto;z-index:8}
+.stage .layers{top:10px;left:10px;max-height:calc(100% - 20px);overflow:auto;z-index:7}
+.stage #toast{top:10px;max-width:min(360px,calc(100% - 24px))}
+.stage .cmpnames{top:10px}
+.cmpnames span{max-width:46%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.comparing .stage::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:1px;background:var(--line);pointer-events:none}
+body.comparing .viewer::after{display:none}
+/* stain switch */
+body:not(.stain-dif) #reagSeg,body:not(.stain-dif) #saltBtn{display:none}
+#saltBtn.on{background:#3d9a2c;border-color:#3d9a2c;color:#fff}
+body.stain-dif .stage{background:radial-gradient(ellipse at 50% 40%,#101814 0%,#020403 100%)}
+body.stain-dif #stainNote b{color:#2f8a1f}
+body.stain-he #stainNote b{color:#a23a78}
+body.quiz #stainSeg{display:none}
+.ctl,.qhead,header,.groups{flex-wrap:wrap}
+.ctl .btn,.grp{white-space:nowrap}
+/* on-model labels: offset by --dy (lifted clear of neighbours) and --dx (kept on screen); the leader line stretches to the point */
+.lab{transform:translate(calc(-50% + var(--dx,0px)),calc(-100% - 12px - var(--dy,0px)));transition:opacity .2s}
+.lab::after{left:calc(50% - var(--dx,0px));bottom:calc(-12px - var(--dy,0px));height:calc(10px + var(--dy,0px))}
+.lab::before{left:calc(50% - 3px - var(--dx,0px));bottom:calc(-15px - var(--dy,0px))}
+.lab.below{transform:translate(calc(-50% + var(--dx,0px)),calc(12px + var(--dy,0px)))}
+.lab.below::after{bottom:auto;top:calc(-12px - var(--dy,0px))}
+.lab.below::before{bottom:auto;top:calc(-15px - var(--dy,0px))}
+/* hover label callout */
+#hov{white-space:normal;width:max-content;max-width:min(250px,calc(100% - 12px));background:rgba(255,253,250,.97);color:var(--ink);font:12px/1.35 var(--body);padding:7px 10px 7px 11px;border-radius:9px;border:1px solid var(--line);border-left:3px solid var(--c,#e0a21b);box-shadow:0 8px 22px rgba(60,40,20,.16);z-index:9;transition:opacity .12s}
+#hov b{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font:600 13px var(--display);margin-bottom:2px}
+#hov em{font:600 9.5px var(--body);font-style:normal;letter-spacing:.7px;text-transform:uppercase;color:#fff;background:var(--c,#e0a21b);border-radius:999px;padding:1px 6px}
+#hov span{display:block;color:var(--mute)}
+#hov i{display:block;margin-top:4px;font:600 10.5px var(--body);font-style:normal;color:var(--c,#c47a00)}
+#hov::after{content:"";position:absolute;left:var(--ax,50%);bottom:-6px;width:10px;height:10px;transform:translateX(-50%) rotate(45deg);background:inherit;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+#hov.below::after{bottom:auto;top:-6px;border:0;border-left:1px solid var(--line);border-top:1px solid var(--line)}
+body.dark #hov{background:rgba(28,31,36,.97)}
+/* header menus never run off-screen */
+.menu{max-width:calc(100vw - 24px)}
+.menu.flip{right:auto;left:0}
+
+/* section headers in the disease navigation (Bolognia classification) */
+.sec{font:600 10px var(--body);letter-spacing:1.6px;text-transform:uppercase;color:var(--mute);margin:10px 0 2px;padding-left:2px}
+.sec:first-child{margin-top:0}
+
+/* surface findings: what you see by eye or with a dermatoscope, set apart from the histology labels */
+.lab.insp,.lab.derm{background:rgba(255,250,240,.97);border-left-style:dashed}
+.lab.derm{border-left-style:dotted;border-left-width:4px}
+body.dark .lab.insp,body.dark .lab.derm{background:rgba(34,37,42,.97)}
+#labels3d .lab.insp,#labels3d .lab.derm{pointer-events:auto;cursor:pointer}
+#labels3d .lab.insp:hover,#labels3d .lab.derm:hover,#labels3d .lab.on{box-shadow:0 0 0 2px var(--c),0 6px 18px rgba(60,40,20,.18)}
+.lab.insp::after,.lab.derm::after,.lab.insp::before,.lab.derm::before{pointer-events:none}
+
+/* ===== full-width layout: the page uses the whole window, the 3D view fills the window height ===== */
+header,.wrap,.below,.foot{max-width:none}
+header{padding:12px 16px 4px;gap:10px 16px;align-items:center}
+header h1{font-size:32px}
+header p{font-size:13px;margin-top:3px;max-width:760px}
+.wrap{padding:8px 16px;gap:12px;grid-template-columns:minmax(0,1fr) clamp(300px,25vw,400px);align-items:start}
+/* --hh is the header's height (set from main.js), so the viewer fits on screen without scrolling */
+.viewer{height:max(440px,calc(100dvh - var(--hh,80px) - 18px));position:sticky;top:8px;border-radius:16px}
+aside{gap:10px}
+.card{padding:12px 14px;border-radius:14px}
+.steps{margin:8px 0 6px}
+.dname{font-size:23px}
+.below{padding:4px 16px;gap:12px}
+.foot{padding:0 16px 12px}
+@media(max-width:1000px){
+  .viewer{position:relative;top:auto;height:clamp(420px,75dvh,820px)}
+}
+
+/* medium widths: tighter controls */
+@media (max-width:760px){
+  header{padding:16px 14px 4px}
+  header h1{font-size:30px}
+  .wrap,.below{padding-left:12px;padding-right:12px}
+  .pill{padding:5px 10px;font-size:11.5px}
+  .seg button{padding:3px 8px;font-size:11.5px}
+  .tb .grow{flex-basis:140px}
+  #usage{display:none}
+  .menu{min-width:min(290px,calc(100vw - 24px))}
+}
+/* narrow phones: info card docks along the bottom of the 3D area, so it can't collide with the Layers list */
+@media (max-width:560px){
+  .viewer{height:auto;min-height:0}
+  .stage{flex:none;height:min(70vh,460px);min-height:260px}
+  .stage .ident{top:auto;bottom:10px;left:10px;right:10px;width:auto;max-height:48%}
+  .stage .layers{max-height:calc(52% - 16px)}
+  .tb .sep{display:none}
+  .tb .grow{flex:1 1 100%;max-width:none}
+  .tb .hint{flex-basis:100%}
+  select.pill{max-width:100%}
+}
+/* short, wide windows (landscape phones, small laptop windows): keep the 3D area usable */
+@media (max-height:560px) and (min-width:561px){
+  .viewer{height:auto}
+  .stage{flex:none;height:max(260px,calc(100vh - 150px))}
+  #usage{display:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Cleft<em>.</em></h1>
+    <p>Rotate a block of skin from any angle, slice through it, and watch what each disease changes. Start with normal skin, then pick a disease group.</p>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+    <nav class="groups" id="groups"></nav>
+    <button class="tab" id="theme">☾ Dark</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div class="viewer" id="viewer">
+    <div class="tb top">
+      <button class="pill" id="resetView">↺ Reset view</button>
+      <button class="pill" id="quizBtn">Quiz</button>
+      <button class="pill" id="cmpBtn">Compare</button>
+      <select class="pill" id="cmpSel" aria-label="Disease to compare with"></select>
+      <span class="pill seg" id="stainSeg" title="Stain"><button data-stain="teach" class="on">Teaching</button><button data-stain="he">H&amp;E</button><button data-stain="dif">DIF</button></span>
+      <span class="pill seg" id="reagSeg" title="DIF reagent"><button data-rg="IgG" class="on">IgG</button><button data-rg="IgA">IgA</button><button data-rg="IgM">IgM</button><button data-rg="C3">C3</button></span>
+      <button class="pill" id="saltBtn" title="Split the skin through the lamina lucida with salt">Salt-split</button>
+      <span class="sep"></span>
+      <button class="pill" id="focus">Highlight targets</button>
+      <button class="pill on" id="labBtn">Labels</button>
+      <button class="pill" id="spin">Auto-rotate</button>
+      <button class="pill" id="copyLink" title="Copy a link to this exact view">Copy link</button>
+      <button class="pill" id="keysBtn" title="Keyboard shortcuts">?</button>
+    </div>
+    <div class="stage" id="stage">
+      <canvas id="gl"></canvas>
+      <div id="labels3d"></div>
+      <div id="hov"></div>
+      <div class="cmpnames"><span id="cmpL"></span><span id="cmpR"></span></div>
+      <div id="toast"></div>
+      <div class="layers" id="layers"></div>
+      <div class="ident" id="ident"><span class="x" id="identX">✕</span><b id="identT"></b><div id="identD"></div></div>
+      <div class="err" id="err">The 3D view couldn't start. This browser may have WebGL turned off.</div>
+    </div>
+    <div class="tb scan">
+      <span class="pill seg"><button data-ax="z" class="on">Front–back</button><button data-ax="x">Side–side</button><button data-ax="y">Top–down</button></span>
+      <span class="pill grow"><label>Scan plane <input type="range" id="scan" min="0" max="100" value="50"></label></span>
+      <span class="hint" id="readout"></span>
+      <span class="hint" id="stainNote" style="display:none"></span>
+    </div>
+    <div class="tb bot">
+      <button class="pill on" id="cut">Cutaway</button>
+      <button class="pill" id="layBtn">Layers</button>
+      <span class="pill grow"><label>Pull apart <input type="range" id="explode" min="0" max="100" value="0"></label></span>
+      <span class="sep"></span>
+      <span class="hint" id="usage">Drag to spin and tilt · scroll or pinch to zoom · hover to highlight · click to pin</span>
+    </div>
+  </div>
+
+  <aside>
+    <div class="card" id="quizCard">
+      <div class="qhead"><div class="k">Quiz</div><span class="qscore" id="qScore">0 / 0</span><button class="btn g" id="qExit">Exit quiz</button></div>
+      <div class="qtext" id="qText"></div>
+      <div class="qopts" id="qOpts"></div>
+      <div class="qfb" id="qFb"></div>
+      <button class="btn" id="qNext" style="display:none">Next question →</button>
+    </div>
+    <div class="card">
+      <div class="k" id="dk"></div>
+      <div class="dname" id="dn"></div>
+      <div class="dtag" id="dt"></div>
+      <div class="steps" id="steps"></div>
+      <input type="range" id="scrub" min="0" max="300" value="0" step="1" aria-label="Drag through the stages">
+      <div class="sh" id="sh"></div>
+      <div class="stxt" id="stxt"></div>
+      <div class="ctl"><button class="btn" id="play">▶ Play sequence</button><button class="btn g" id="prev">Back</button><button class="btn g" id="next">Next</button></div>
+    </div>
+    <div class="card" id="diffCard"><div class="k" style="margin-bottom:10px">How to tell it apart</div><ul class="diff" id="diff"></ul></div>
+    <div class="card"><div class="k" style="margin-bottom:10px">Key facts</div><dl id="facts"></dl><div class="pearl" id="pearl"></div></div>
+    <div class="card" id="ladderCard"><div class="k" style="margin-bottom:8px" id="ladderT">Where the skin splits</div><div class="ladder" id="ladder"></div></div>
+    <div class="card" id="srcCard"><div class="k" style="margin-bottom:8px">Sources &amp; review</div><div id="review"></div>
+      <p class="srcnote">The clinical text was drafted without line-by-line source checking. Verify it against these standard references, then record the reviewer in <code>js/more.js</code>.</p><ul class="src" id="srcList"></ul></div>
+  </aside>
+</div>
+
+<div class="below">
+  <div class="card" id="cmpCard"><h2>Side by side</h2><div style="overflow:auto"><table id="cmp"></table></div></div>
+  <div class="card" id="conceptCard"><h2 id="conceptT"></h2><div id="concept" style="font-size:14px;color:#3c3832"></div></div>
+</div>
+<p class="foot"><b>For education only. Not for diagnosis or treatment decisions.</b> Illustration, not to scale. Cell counts, sizes and lesion shapes are simplified to show mechanisms. Check clinical details against current guidelines before relying on them. Press <b>?</b> for keyboard shortcuts.</p>
+
+<script src="js/data.js"></script>
+<script src="js/extra.js"></script>
+<script src="js/groups.js"></script>
+<script src="js/inflam.js"></script>
+<script src="js/more.js"></script>
+<script src="js/refs.js"></script>
+<script type="module" src="js/main.js"></script>
+<script type="module" src="js/features.js"></script>
+<script type="module" src="js/quiz.js"></script>
+<script type="module" src="js/compare.js"></script>
+<script type="module" src="js/stain.js"></script>
+</body>
+</html>

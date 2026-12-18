@@ -388,6 +388,7 @@ export function buildSkin(root, LAYERS) {
   const below = () => { const s = dis.split; return s > 2 ? LI.spinous : s > .3 ? LI.basal : s > -.01 ? LI.bm : 0; };
 
   function update(P, e) {
+    lastE = e;
     if (!dis) return;
     const sp = dis.split;
     const pulse = .35 + .3 * Math.sin(performance.now() * .004);
@@ -509,7 +510,8 @@ export function buildSkin(root, LAYERS) {
     if (mcI < 0) { let bs = 1e9; G.basal.items.forEach((it, i) => { if (it.col !== '#6b4634') return; const s = Math.abs(it.z + .25) + Math.abs(it.x + .6); if (s < bs) { bs = s; mcI = i; } }); }
     return mcI < 0 ? null : G.basal.pos.subarray(mcI * 3, mcI * 3 + 3);
   };
-  const anchors = () => ({ t: tAnchor && G[tAnchor.k].pos.subarray(tAnchor.i * 3, tAnchor.i * 3 + 3), dome, split: frame.position.y, deep, mc: mcAnchor() });
+  const anchors = () => ({ t: tAnchor && G[tAnchor.k].pos.subarray(tAnchor.i * 3, tAnchor.i * 3 + 3), dome, split: frame.position.y, deep, mc: mcAnchor(), explode: lastE });
+  let lastE = 0;
   // hover + pinned glow: every mesh sharing the component's key lights up.
   // Each lit material's own colour/opacity is cached so it is restored exactly when the glow moves on.
   let hoverKey = null, pinKey = null;

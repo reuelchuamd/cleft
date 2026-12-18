@@ -57,7 +57,7 @@ const lp = Object.assign({}, base, {
 });
 
 const urt = Object.assign({}, base, {
-  key: 'urt', short: 'Urticaria', name: 'Urticaria', color: '#e06f8f', level: 'derm', split: -1, lesionWord: 'the wheal', cavityWord: 'dermal oedema',
+  key: 'urt', short: 'Urticaria', name: 'Urticaria', color: '#e06f8f', group: 'inflam', level: 'derm', split: -1, lesionWord: 'the wheal', cavityWord: 'dermal oedema',
   kicker: 'Dermal · mast cell degranulation', tag: 'Mast cells release histamine, vessels leak, and fluid swells the upper dermis into a wheal that fades within 24 hours.',
   blisters: [{ x: 0, z: 0, rx: 2.7, rz: 1.9, h: .75 }], tumour: 'urt', infl: { eos: .6, neut: .4 }, inflY0: -1.2, inflYr: 1.2,
   fx: { color: { p: 'tint', c: ['#f4b9b4', '#f7cdc8', '#f0a8a3', '#f9dcd8'] } },
@@ -87,7 +87,7 @@ Object.assign(C.EXTRA, {
 });
 
 Object.assign(C.GROUPS.find(g => g.key === 'inflam'), {
-  name: 'Inflammatory', soon: null,
+  name: 'Papulosquamous, eczematous & urticaria', soon: null,
   levels: [{ k: 'epi', n: 'Epidermis' }, { k: 'dej', n: 'Dermo-epidermal junction' }, { k: 'derm', n: 'Dermis (vessels, mast cells)' }],
   ladderTitle: 'Where the main change happens', cols: ['Key cells', 'Epidermis', 'Histology', 'Trigger'], conceptTitle: 'Four reaction patterns',
   concept: "<p><b>Psoriasiform (psoriasis):</b> the epidermis overgrows, with even thickening and scale.</p><p style='margin-top:8px'><b>Spongiotic (eczema):</b> fluid seeps between keratinocytes and forms vesicles.</p><p style='margin-top:8px'><b>Interface / lichenoid (lichen planus):</b> T cells attack the basal layer at the junction.</p><p style='margin-top:8px'><b>Dermal (urticaria):</b> vessels and mast cells are the problem and the epidermis is spared.</p><p style='margin-top:8px'>Most inflammatory rashes fit one of these patterns. Working out which one narrows the diagnosis quickly.</p>"

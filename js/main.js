@@ -227,36 +227,82 @@ setCut(true);
 let focusOn = false, labelsOn = true;
 $('focus').onclick = () => { focusOn = !focusOn; skin.setFocus(focusOn); $('focus').classList.toggle('on', focusOn); };
 $('labBtn').onclick = () => { labelsOn = !labelsOn; $('labBtn').classList.toggle('on', labelsOn); $('labels3d').style.display = labelsOn ? '' : 'none'; };
-// keep on-model labels from overlapping: each label tries sitting above its point, lifting higher on a longer
-// leader line until it's clear of the others; if that would run off the top it tries below its point instead
-function declutter() {
-  const H = viewer.clientHeight, W = viewer.clientWidth, GAP = 5, placed = [];
-  const els = LABS.map((l, j) => $('lb' + j)).filter(el => el && el.style.display !== 'none' && el.style.opacity !== '0');
-  els.sort((a, b) => parseFloat(b.style.top) - parseFloat(a.style.top)); // lowest point first
-  const hit = bx => placed.find(o => bx.l < o.r + GAP && bx.r > o.l - GAP && bx.t < o.b + GAP && bx.b > o.t - GAP);
-  els.forEach(el => {
-    const x = parseFloat(el.style.left), y = parseFloat(el.style.top), w = el.offsetWidth, h = el.offsetHeight;
-    const l = Math.max(2, Math.min(W - w - 2, x - w / 2)), dx = l - (x - w / 2); // nudge sideways to stay inside the 3D area
-    const box = (dy, below) => below ? { l, r: l + w, t: y + 12 + dy, b: y + 12 + dy + h } : { l, r: l + w, b: y - 12 - dy, t: y - 12 - dy - h };
-    let pick = null;
-    for (const below of [false, true]) {
-      let dy = 0, bx = box(0, below), o, n = 0;
-      while ((o = hit(bx)) && n++ < 14) { dy += below ? o.b + GAP - bx.t : bx.b - (o.t - GAP); bx = box(dy, below); }
-      const ok = !hit(bx) && bx.t >= 2 && bx.b <= H - 2, cand = { dy, below, bx };
-      if (ok) { pick = cand; break; }
-      if (!pick) pick = cand;
-    }
-    el.classList.toggle('below', pick.below);
-    el.style.setProperty('--dy', Math.round(pick.dy) + 'px'); el.style.setProperty('--dx', Math.round(dx) + 'px');
-    placed.push(pick.bx);
-  });
-}
+// Callout layout: labels sit in the empty space around the skin block (left/right columns first, then a band
+// above or below it), stacked so they don't overlap each other or the Layers / info panels, with a leader line
+// back to the point. Only when there is no free space at all (zoomed right in) do they go to the window edge.
 const V = new THREE.Vector3();
+const toScreen = (x, y, z) => { V.set(x, y, z).applyMatrix4(model.matrixWorld).project(camera); return V.z > 1 ? null : [(V.x + 1) / 2 * viewer.clientWidth, (1 - V.y) / 2 * viewer.clientHeight]; };
+function modelRect(a) {
+  const W = viewer.clientWidth, H = viewer.clientHeight, top = Math.max(3.2 + 5 * (a.explode || 0), a.dome ? a.dome[1] + .3 : 0);
+  let l = 1e9, r = -1e9, t = 1e9, b = -1e9;
+  for (const x of [-5, 5]) for (const y of [-3.5, top]) for (const z of [-3, 3]) {
+    const s = toScreen(x, y, z); if (!s) continue;
+    l = Math.min(l, s[0]); r = Math.max(r, s[0]); t = Math.min(t, s[1]); b = Math.max(b, s[1]);
+  }
+  return { l: Math.max(0, l), r: Math.min(W, r), t: Math.max(0, t), b: Math.min(H, b) };
+}
+function stack1D(items, key, size, lo, hi, G) {
+  items.sort((p, q) => p.want - q.want);
+  let end = lo;
+  items.forEach(it => { it[key] = Math.max(it.want, end); it.blocked.forEach(([s, e]) => { if (it[key] < e && it[key] + it[size] > s) it[key] = e; }); end = it[key] + it[size] + G; });
+  let start = hi;
+  for (let i = items.length - 1; i >= 0; i--) { const it = items[i]; if (it[key] + it[size] > start) it[key] = start - it[size]; start = it[key] - G; }
+  items.forEach(it => { it[key] = Math.max(lo, it[key]); });
+}
+function declutter(a) {
+  const H = viewer.clientHeight, W = viewer.clientWidth, G = 6, PAD = 16, E = 4;
+  const svg = $('leaders');
+  const items = LABS.map((l, j) => $('lb' + j)).filter(el => el && el.style.display !== 'none' && el.style.opacity !== '0')
+    .map(el => ({ el, x: el._ax, y: el._ay, w: el.offsetWidth, h: el.offsetHeight, blocked: [] }));
+  if (!svg) return;
+  if (!items.length) { svg.innerHTML = ''; return; }
+  const R = modelRect(a), cx = (R.l + R.r) / 2, vr = viewer.getBoundingClientRect();
+  const obs = ['layers', 'ident'].map(id => $(id)).filter(o => o && o.offsetParent && o.offsetWidth)
+    .map(o => { const r = o.getBoundingClientRect(); return { l: r.left - vr.left - G, r: r.right - vr.left + G, t: r.top - vr.top - G, b: r.bottom - vr.top + G }; });
+  const roomL = R.l - PAD - E, roomR = W - R.r - PAD - E, roomT = R.t - PAD - E, roomB = H - R.b - PAD - E;
+  items.forEach(it => {
+    const fitL = roomL >= it.w, fitR = roomR >= it.w;
+    // stick with the previous side unless it no longer fits or the point has clearly crossed over, so labels don't flip while rotating
+    let pref = it.x < cx ? 'L' : 'R';
+    if ((it.el._side === 'L' || it.el._side === 'R') && Math.abs(it.x - cx) < (R.r - R.l) * .12) pref = it.el._side;
+    if (pref === 'L' ? fitL : fitR) it.side = pref;
+    else if (pref === 'L' ? fitR : fitL) it.side = pref === 'L' ? 'R' : 'L';
+    else if (roomT >= it.h) it.side = 'T';
+    else if (roomB >= it.h) it.side = 'B';
+    else it.side = pref; // no free space: hug the window edge on its own side
+    it.el._side = it.side;
+  });
+  const cols = { L: [], R: [], T: [], B: [] };
+  items.forEach(it => cols[it.side].push(it));
+  ['L', 'R'].forEach(s => {
+    const col = cols[s]; if (!col.length) return;
+    col.forEach(it => {
+      it.left = s === 'L' ? Math.max(E, R.l - PAD - it.w) : Math.min(W - it.w - E, R.r + PAD);
+      it.want = it.y - it.h / 2;
+      it.blocked = obs.filter(o => it.left < o.r && it.left + it.w > o.l).map(o => [o.t, o.b]).sort((p, q) => p[0] - q[0]);
+    });
+    stack1D(col, 'top', 'h', E, H - E, G);
+  });
+  ['T', 'B'].forEach(s => {
+    const row = cols[s]; if (!row.length) return;
+    row.forEach(it => { it.top = s === 'T' ? R.t - PAD - it.h : R.b + PAD; it.want = it.x - it.w / 2; it.blocked = []; });
+    stack1D(row, 'left', 'w', E, W - E, G);
+  });
+  let lines = '';
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  items.forEach(it => {
+    it.el.style.left = Math.round(it.left) + 'px'; it.el.style.top = Math.round(it.top) + 'px';
+    const ex = it.side === 'L' ? it.left + it.w : it.side === 'R' ? it.left : clamp(it.x, it.left + 8, it.left + it.w - 8);
+    const ey = it.side === 'T' ? it.top + it.h : it.side === 'B' ? it.top : clamp(it.y, it.top + 8, it.top + it.h - 8);
+    lines += `<line x1="${it.x.toFixed(1)}" y1="${it.y.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}"/><circle cx="${it.x.toFixed(1)}" cy="${it.y.toFixed(1)}" r="3"/>`;
+  });
+  svg.innerHTML = lines;
+}
 function place(id, x, y, z) {
   const el = $(id); if (!el) return;
-  V.set(x, y, z).applyMatrix4(model.matrixWorld).project(camera);
-  if (V.z > 1 || Math.abs(V.x) > 1.05 || Math.abs(V.y) > 1.05) { el.style.opacity = 0; return; }
-  el.style.opacity = 1; el.style.left = ((V.x + 1) / 2 * viewer.clientWidth) + 'px'; el.style.top = ((1 - V.y) / 2 * viewer.clientHeight) + 'px';
+  const s = toScreen(x, y, z);
+  if (!s || s[0] < -20 || s[0] > viewer.clientWidth + 20 || s[1] < -20 || s[1] > viewer.clientHeight + 20) { el.style.opacity = 0; return; }
+  el.style.opacity = 1; el._ax = s[0]; el._ay = s[1];
 }
 let explode = 0; $('explode').oninput = e => explode = e.target.value / 100 * .6;
 
@@ -271,17 +317,25 @@ const closeMenus = () => document.querySelectorAll('.dd.open').forEach(x => x.cl
 document.addEventListener('click', closeMenus);
 function renderNav() {
   const d = cur();
-  $('groups').innerHTML = C.GROUPS.map(g => {
-    const ds = C.DISEASES.map((x, i) => [x, i]).filter(([x]) => x.group === g.key), on = d.group === g.key;
-    if (g.single) return `<button class="grp ${on ? 'on' : ''}" data-i="${ds[0][1]}">${g.name}</button>`;
-    const items = ds.map(([x, i]) => `<button class="mi ${i === di ? 'on' : ''}" data-i="${i}" style="--c:${x.color}"><i></i><div><b>${x.name}</b><span>${x.kicker}</span></div></button>`).join('')
-      + (g.soon || []).map(n => `<button class="mi" disabled style="--c:#b9b2a8"><i></i><div><b>${n}<em class="soon">Soon</em></b></div></button>`).join('');
-    return `<div class="dd"><button class="grp ${on ? 'on' : ''}">${g.name}${on ? ` <small>· ${d.short}</small>` : ''}<span class="car">▾</span></button><div class="menu">${items}</div></div>`;
+  // group diseases by section, then render each section with a header
+  const secs = C.SECTIONS || [{ key: '_', name: '' }];
+  $('groups').innerHTML = secs.map(sec => {
+    const gs = C.GROUPS.filter(g => (g.section || '_') === sec.key);
+    if (!gs.length) return '';
+    const hdr = sec.name ? `<div class="sec">${sec.name}</div>` : '';
+    const body = gs.map(g => {
+      const ds = C.DISEASES.map((x, i) => [x, i]).filter(([x]) => x.group === g.key), on = ds.some(([, i]) => i === di);
+      if (!ds.length && !g.soon) return '';
+      if (g.single) return `<button class="grp ${on ? 'on' : ''}" data-i="${ds[0] ? ds[0][1] : ''}">${g.name}</button>`;
+      const items = ds.map(([x, i]) => `<button class="mi ${i === di ? 'on' : ''}" data-i="${i}" style="--c:${x.color}"><i></i><div><b>${x.name}</b><span>${x.kicker}</span></div></button>`).join('')
+        + (g.soon || []).map(n => `<button class="mi" disabled style="--c:#b9b2a8"><i></i><div><b>${n}<em class="soon">Soon</em></b></div></button>`).join('');
+      return `<div class="dd"><button class="grp ${on ? 'on' : ''}">${g.name}${on ? ` <small>· ${d.short}</small>` : ''}<span class="car">▾</span></button><div class="menu">${items}</div></div>`;
+    }).join('');
+    return hdr + body;
   }).join('');
   $('groups').querySelectorAll('[data-i]').forEach(b => b.onclick = e => { e.stopPropagation(); closeMenus(); selectDisease(+b.dataset.i); });
   $('groups').querySelectorAll('.dd > .grp').forEach(b => b.onclick = e => {
     e.stopPropagation(); const dd = b.parentNode, open = !dd.classList.contains('open'); closeMenus(); dd.classList.toggle('open', open);
-    // keep the dropdown inside the window: flip it to open rightwards if it would spill off the left edge
     const m = dd.querySelector('.menu'); if (!open || !m) return;
     m.classList.remove('flip'); if (m.getBoundingClientRect().left < 8) m.classList.add('flip');
     const r = m.getBoundingClientRect(); m.style.transform = r.right > innerWidth - 8 ? `translateX(${innerWidth - 8 - r.right}px)` : '';
@@ -309,7 +363,7 @@ function selectDisease(i) {
   const X = C.EXTRA[d.key] || {};
   LABS = X.labels || [['Target', X.target, 't', 1], ['Split', X.split, 'split', d.stages.length - 1], ['Roof', X.roof, 'dome', d.stages.length - 1]];
   // l[4] marks surface findings: "insp" (what you see by eye) or "derm" (what you see with a dermatoscope)
-  $('labels3d').innerHTML = LABS.map((l, j) => `<div class="lab ${l[4] || ''}" id="lb${j}" style="--c:${d.color}"><b>${l[4] === 'insp' ? 'On inspection' : l[4] === 'derm' ? 'Dermoscopy' : l[0]}</b>${l[1]}</div>`).join('');
+  $('labels3d').innerHTML = `<svg id="leaders" style="color:${d.color}"></svg>` + LABS.map((l, j) => `<div class="lab ${l[4] || ''}" id="lb${j}" style="--c:${d.color}"><b>${l[4] === 'insp' ? 'On inspection' : l[4] === 'derm' ? 'Dermoscopy' : l[0]}</b>${l[1]}</div>`).join('');
   $('labels3d').querySelectorAll('.lab.insp,.lab.derm').forEach(el => {
     el.title = 'Click for more';
     el.onpointerdown = e => e.stopPropagation(); // don't start a spin
@@ -321,7 +375,7 @@ function selectDisease(i) {
   $('cmpCard').style.display = g.cols ? '' : 'none';
   $('conceptCard').style.gridColumn = g.cols ? '' : '1 / -1';
   $('conceptT').textContent = g.conceptTitle; $('concept').innerHTML = g.concept;
-  $('focus').textContent = d.group === 'bullous' ? 'Highlight targets' : d.group === 'cancer' ? 'Highlight tumour' : (d.group === 'inflam' || d.group === 'infect') ? 'Highlight lesion' : 'Highlight';
+  $('focus').textContent = g.key === 'bullous' ? 'Highlight targets' : g.key === 'cancer' ? 'Highlight tumour' : (g.key === 'inflam' || g.key === 'infect') ? 'Highlight lesion' : 'Highlight';
   Object.keys(P).forEach(k => P[k] = 0);
   skin.setDisease(d, C.LAYERS);
   stage = 0; renderStage(); if (g.levels) renderLadder(g); if (g.cols) renderTable(g);
@@ -394,11 +448,21 @@ function loop() {
   scene.updateMatrixWorld();
   clipPlane.copy(localClip).applyMatrix4(model.matrixWorld);
   if (labelsOn) {
-    const a = skin.anchors(), d = cur();
+    const a = skin.anchors(), d = cur(), e = a.explode || 0;
+    // layer offsets for the explode slider (must match LI in skin.js)
+    const layerOff = y => {
+      if (e === 0) return 0;
+      if (y > 2.4) return 5 * e;   // corneum
+      if (y > 2.1) return 4 * e;   // granular
+      if (y > 0.6) return 3 * e;   // spinous
+      if (y > 0.1) return 2 * e;   // basal
+      if (y > -0.05) return 1 * e; // basement membrane
+      return 0;                     // dermis
+    };
     LABS.forEach((l, j) => {
       const el = $('lb' + j); if (!el) return;
       const an = l[2]; let p = null, show = true;
-      if (Array.isArray(an)) p = an;
+      if (Array.isArray(an)) p = e > 0 ? [an[0], an[1] + layerOff(an[1]), an[2]] : an;
       else if (an === 't') p = a.t;
       // skin surface beside the lesion's centre (left 'surfL', right 'surf'), riding on the stratum corneum
       else if (an === 'surf' || an === 'surfL') p = [a.dome[0] + (an === 'surf' ? 1.5 : -1.5), Math.max(2.66, a.dome[1] - .3), a.dome[2]];
@@ -414,7 +478,7 @@ function loop() {
       el.style.display = show ? '' : 'none';
       if (show) place('lb' + j, p[0], p[1], p[2]);
     });
-    declutter();
+    declutter(a);
   }
   if ((frameN & 3) === 0) doHover();
   if ((frameN++ & 15) === 0) readout();

@@ -121,10 +121,11 @@ Object.assign(C.EXTRA, {
     diff: ['<b>vs zoster (VZV):</b> same histology (giant cells), but zoster follows a whole dermatome on one side and is more painful.', '<b>vs impetigo:</b> grouped vesicles that recur at the same site, with a tingling prodrome.', '<b>Tzanck or PCR:</b> PCR of vesicle fluid is the test of choice.'] }
 });
 
-C.GROUPS.find(g => g.key === 'cancer').name = 'Skin cancers & moles';
-C.GROUPS.push({
-  key: 'infect', name: 'Infections', levels: [{ k: 'corneum', n: 'Stratum corneum' }, { k: 'spinous', n: 'Living epidermis (keratinocytes)' }],
-  ladderTitle: 'Where the organism lives', cols: ['Organism', 'Layer', 'Histology', 'Spread'], conceptTitle: 'Same layers, different invaders',
+C.GROUPS.find(g => g.key === 'cancer').name = 'Neoplasms';
+Object.assign(C.GROUPS.find(g => g.key === 'infect'), {
+  levels: [{ k: 'corneum', n: 'Stratum corneum' }, { k: 'spinous', n: 'Living epidermis (keratinocytes)' }],
+  ladderTitle: 'Where the organism lives', cols: ['Organism', 'Layer', 'Histology', 'Spread'],
+  conceptTitle: 'Same layers, different invaders',
   concept: "<p><b>Bacteria (impetigo):</b> toxins cut cell junctions, mimicking pemphigus foliaceus.</p><p style='margin-top:8px'><b>Fungi (tinea):</b> live only in dead keratin and grow outward in rings.</p><p style='margin-top:8px'><b>Mites (scabies):</b> burrow in the stratum corneum. The rash is mostly an allergic reaction to them.</p><p style='margin-top:8px'><b>Viruses (HSV):</b> infect living keratinocytes, which swell and fuse into giant cells.</p>"
 });
 
